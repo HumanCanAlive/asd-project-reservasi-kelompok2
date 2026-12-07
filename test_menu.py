@@ -1,13 +1,14 @@
-"""Skrip pengujian end-to-end menu U3 & U5 di main.py (Uji Wajib a-e)."""
+"""Skrip pengujian end-to-end 5 skenario Uji Wajib (a-e) menggunakan seluruh modul asli."""
 
 import io
-from unittest.mock import patch
 from contextlib import redirect_stdout
+from unittest.mock import patch
+
 import main
 
 
 def jalankan_simulasi_menu(daftar_input):
-    """Menjalankan main.main() dengan simulasi input otomatis dari daftar_input."""
+    """Jalankan main.main() dengan simulasi input terminal dan tangkap outputnya."""
     buffer_output = io.StringIO()
     with patch("builtins.input", side_effect=daftar_input), redirect_stdout(buffer_output):
         main.main()
@@ -15,88 +16,137 @@ def jalankan_simulasi_menu(daftar_input):
 
 
 def test_semua_skenario():
-    print("Menjalankan pengujian otomatis menu U3 & U5 di main.py...\n")
+    print("=== PENGUJIAN END-TO-END 5 SKENARIO UJI WAJIB (a-e) ===\n")
 
     # -----------------------------------------------------------------------
-    # UJI (a): Undo & Peek saat stack kosong
+    # Uji (a): Undo (U3) & Peek (U5) saat stack kosong
     # -----------------------------------------------------------------------
-    input_uji_a = [
-        "10",  # Pilih U3 (Undo) saat kosong
-        "11",  # Pilih U5 (Peek) saat kosong
+    out_a = jalankan_simulasi_menu([
+        "10",  # U3: Undo saat stack kosong
+        "11",  # U5: Peek saat stack kosong
         "0",   # Keluar
-    ]
-    out_a = jalankan_simulasi_menu(input_uji_a)
-    assert "kosong" in out_a.lower(), "Uji (a) gagal: pesan stack kosong tidak muncul."
-    print("[PASS] Uji (a): Undo & Peek saat stack kosong aman tanpa crash.")
+    ])
+    assert "tidak ada aksi yang dapat di-undo (stack kosong)" in out_a.lower(), (
+        "Uji (a) gagal: pesan U3 stack kosong tidak muncul."
+    )
+    assert "belum ada aksi tercatat di dalam stack" in out_a.lower(), (
+        "Uji (a) gagal: pesan U5 stack kosong tidak muncul."
+    )
+    print("[PASS] Uji (a): U3 (Undo) & U5 (Peek) saat stack kosong aman tanpa crash.")
 
     # -----------------------------------------------------------------------
-    # UJI (b): Undo aksi TAMBAH (F1)
+    # Uji (b): Undo aksi TAMBAH (F1) + verifikasi F2 & R2
     # -----------------------------------------------------------------------
-    input_uji_b = [
-        "1", "RSV001", "Andi", "VIP", "2026-12-10", "Menunggu",  # F1: Tambah
-        "10",  # U3: Undo Tambah
+    out_b = jalankan_simulasi_menu([
+        "1", "RSV001", "Andi", "Deluxe", "2026-12-10", "101", "2",  # F1: Tambah
+        "10",  # U3: Undo TAMBAH
         "2",   # F2: Tampilkan semua (harus kosong)
-        "7",   # R2: Cek riwayat (harus ada TAMBAH & UNDO)
+        "7",   # R2: Tampilkan seluruh riwayat
         "0",   # Keluar
-    ]
-    out_b = jalankan_simulasi_menu(input_uji_b)
-    assert "UNDO" in out_b, "Uji (b) gagal: aksi UNDO tidak tercatat di riwayat."
-    print("[PASS] Uji (b): Undo aksi TAMBAH (F1) membatalkan data & tercatat di riwayat.")
+    ])
+    assert "Belum ada data reservasi yang tersimpan." in out_b, (
+        "Uji (b) gagal: data RSV001 tidak terhapus setelah Undo."
+    )
+    assert "UNDO (TAMBAH)" in out_b, (
+        "Uji (b) gagal: aksi 'UNDO (TAMBAH)' tidak muncul di R2."
+    )
+    assert "TAMBAH 1 | UBAH_STATUS 0 | HAPUS 0 | UNDO 1 | Total 2" in out_b, (
+        "Uji (b) gagal: ringkasan hitungan R2 tidak sesuai."
+    )
+    print("[PASS] Uji (b): Undo TAMBAH membatalkan data dan tercatat di R2 tanpa mengubah catatan lama.")
 
     # -----------------------------------------------------------------------
-    # UJI (c): Undo aksi UBAH_STATUS (F4) & cek Peek (U5)
+    # Uji (c): Peek (U5) & Undo UBAH_STATUS (F4) + verifikasi F2 & R3
     # -----------------------------------------------------------------------
-    input_uji_c = [
-        "1", "RSV002", "Budi", "Reguler", "2026-12-11", "Menunggu",  # F1: Tambah
-        "4", "RSV002", "Dikonfirmasi",  # F4: Ubah status
-        "11",  # U5: Peek (cek aksi terakhir tanpa menghapus)
-        "10",  # U3: Undo Ubah Status (kembali ke Menunggu)
-        "2",   # F2: Tampilkan semua
-        "0",   # Keluar
-    ]
-    out_c = jalankan_simulasi_menu(input_uji_c)
-    assert "UBAH_STATUS" in out_c and "Menunggu" in out_c, "Uji (c) gagal."
-    print("[PASS] Uji (c): Peek menampilkan UBAH_STATUS & Undo mengembalikan status awal.")
+    out_c = jalankan_simulasi_menu([
+        "1", "RSV002", "Budi", "Standard", "2026-12-11", "102", "1",  # F1: Tambah
+        "4", "RSV002", "1",   # F4: Ubah status (1 = Selesai)
+        "11",                 # U5: Peek (cek puncak stack tanpa menghapus)
+        "10",                 # U3: Undo UBAH_STATUS -> kembali ke Aktif
+        "2",                  # F2: Tampilkan semua
+        "8", "RSV002",        # R3: Riwayat per reservasi RSV002
+        "0",                  # Keluar
+    ])
+    assert "Aksi         : UBAH_STATUS" in out_c, (
+        "Uji (c) gagal: Peek tidak menampilkan aksi UBAH_STATUS."
+    )
+    assert "Total Stack  : 2 aksi" in out_c, (
+        "Uji (c) gagal: jumlah item stack saat Peek seharusnya 2."
+    )
+    assert "[AKTIF]" in out_c, (
+        "Uji (c) gagal: status RSV002 tidak kembali menjadi Aktif."
+    )
+    assert "UNDO (UBAH_STATUS)" in out_c and "Total ditemukan: 3 riwayat." in out_c, (
+        "Uji (c) gagal: jejak UNDO (UBAH_STATUS) tidak tercatat lengkap di R3."
+    )
+    print("[PASS] Uji (c): Peek menampilkan UBAH_STATUS tanpa pop & Undo memulihkan status ke Aktif.")
 
     # -----------------------------------------------------------------------
-    # UJI (d): Undo aksi HAPUS (F6) mengembalikan posisi awal
+    # Uji (d): Undo aksi HAPUS (F6) mengembalikan data tepat di posisi awal
+    #          + verifikasi batal hapus ('n') tidak masuk stack & riwayat
     # -----------------------------------------------------------------------
-    input_uji_d = [
-        "1", "RSV001", "Andi", "VIP", "2026-12-10", "Menunggu",      # Indeks 0
-        "1", "RSV002", "Budi", "Reguler", "2026-12-11", "Menunggu",  # Indeks 1 (tengah)
-        "1", "RSV003", "Citra", "VIP", "2026-12-12", "Menunggu",     # Indeks 2
-        "6", "RSV002", "y",  # F6: Hapus data tengah + konfirmasi 'y'
-        "10",  # U3: Undo Hapus (RSV002 harus kembali ke indeks 1)
-        "2",   # F2: Tampilkan semua untuk verifikasi urutan
-        "0",   # Keluar
-    ]
-    out_d = jalankan_simulasi_menu(input_uji_d)
-    pos_1 = out_d.rfind("RSV001")
-    pos_2 = out_d.rfind("RSV002")
-    pos_3 = out_d.rfind("RSV003")
-    assert pos_1 < pos_2 < pos_3, "Uji (d) gagal: urutan reservasi tidak kembali ke posisi semula."
-    print("[PASS] Uji (d): Undo aksi HAPUS (F6) mengembalikan data tepat di indeks tengah.")
+    out_d = jalankan_simulasi_menu([
+        "1", "RSV001", "Andi", "Deluxe", "2026-12-10", "101", "2",     # Indeks 0
+        "1", "RSV002", "Budi", "Standard", "2026-12-11", "102", "1",   # Indeks 1 (tengah)
+        "1", "RSV003", "Citra", "Suite", "2026-12-12", "201", "3",     # Indeks 2
+        "6", "RSV002", "n",  # F6: Batal hapus (tidak boleh masuk stack/riwayat)
+        "6", "RSV002", "y",  # F6: Hapus data tengah dengan konfirmasi 'y'
+        "10",                # U3: Undo HAPUS -> RSV002 kembali ke indeks 1
+        "2",                 # F2: Tampilkan semua untuk verifikasi urutan
+        "7",                 # R2: Verifikasi catatan & hitungan
+        "0",                 # Keluar
+    ])
+    assert "DAFTAR RESERVASI (3 data)" in out_d, (
+        "Uji (d) gagal: jumlah reservasi setelah Undo HAPUS bukan 3."
+    )
+    tabel_f2 = out_d.split("DAFTAR RESERVASI (3 data)")[-1].split("=== SELURUH RIWAYAT ===")[0]
+    pos_1 = tabel_f2.find("RSV001")
+    pos_2 = tabel_f2.find("RSV002")
+    pos_3 = tabel_f2.find("RSV003")
+    assert 0 <= pos_1 < pos_2 < pos_3, (
+        "Uji (d) gagal: RSV002 tidak kembali ke posisi tengah antara RSV001 dan RSV003."
+    )
+    assert "UNDO (HAPUS)" in out_d and "TAMBAH 3 | UBAH_STATUS 0 | HAPUS 1 | UNDO 1 | Total 5" in out_d, (
+        "Uji (d) gagal: ringkasan riwayat R2 tidak sesuai."
+    )
+    print("[PASS] Uji (d): Batal hapus ('n') diabaikan & Undo HAPUS memulihkan RSV002 ke indeks tengah.")
 
     # -----------------------------------------------------------------------
-    # UJI (e): Undo beruntun (LIFO)
+    # Uji (e): Undo beruntun sesuai urutan LIFO hingga stack kosong + cek R4
     # -----------------------------------------------------------------------
-    input_uji_e = [
-        "1", "RSV010", "Dina", "VIP", "2026-12-15", "Menunggu",      # Aksi 1: Tambah RSV010
-        "1", "RSV020", "Eka", "Reguler", "2026-12-16", "Menunggu",   # Aksi 2: Tambah RSV020
-        "4", "RSV020", "Selesai",                                    # Aksi 3: Ubah status RSV020
-        "6", "RSV010", "y",                                          # Aksi 4: Hapus RSV010
-        "10",  # Undo 1 -> membatalkan Hapus RSV010
-        "10",  # Undo 2 -> membatalkan Ubah Status RSV020
-        "10",  # Undo 3 -> membatalkan Tambah RSV020
-        "10",  # Undo 4 -> membatalkan Tambah RSV010
-        "10",  # Undo 5 -> stack kembali kosong
+    out_e = jalankan_simulasi_menu([
+        "1", "RSV010", "Dina", "Suite", "2026-12-15", "301", "2",      # Aksi 1
+        "1", "RSV020", "Eka", "Deluxe", "2026-12-16", "302", "1",      # Aksi 2
+        "4", "RSV020", "2",                                            # Aksi 3 (2 = Dibatalkan)
+        "6", "RSV010", "y",                                            # Aksi 4 (Hapus RSV010)
+        "10",  # Undo 1 -> batal HAPUS RSV010
+        "10",  # Undo 2 -> batal UBAH_STATUS RSV020
+        "10",  # Undo 3 -> batal TAMBAH RSV020
+        "10",  # Undo 4 -> batal TAMBAH RSV010
+        "10",  # Undo 5 -> stack kosong
+        "2",   # F2: Daftar reservasi harus kosong
+        "9", "4",  # R4: 4 riwayat terbaru (keempat aksi UNDO)
         "0",   # Keluar
-    ]
-    out_e = jalankan_simulasi_menu(input_uji_e)
-    assert out_e.lower().count("kosong") >= 1, "Uji (e) gagal: stack seharusnya kosong setelah semua di-undo."
-    print("[PASS] Uji (e): Undo beruntun berjalan sesuai urutan LIFO hingga stack kosong.")
+    ])
+    u1 = out_e.find("reservasi 'RSV010' dikembalikan")
+    u2 = out_e.find("status reservasi 'RSV020' dikembalikan")
+    u3 = out_e.find("penambahan reservasi 'RSV020' dibatalkan")
+    u4 = out_e.find("penambahan reservasi 'RSV010' dibatalkan")
+    assert 0 <= u1 < u2 < u3 < u4, (
+        "Uji (e) gagal: urutan Undo beruntun tidak mengikuti prinsip LIFO."
+    )
+    assert "Tidak ada aksi yang dapat di-undo (stack kosong)." in out_e, (
+        "Uji (e) gagal: Undo ke-5 seharusnya mendeteksi stack kosong."
+    )
+    assert "Belum ada data reservasi yang tersimpan." in out_e, (
+        "Uji (e) gagal: daftar reservasi seharusnya kosong setelah semua aksi di-undo."
+    )
+    assert "Menampilkan 4 riwayat terbaru." in out_e, (
+        "Uji (e) gagal: R4 tidak menampilkan 4 riwayat terbaru."
+    )
+    print("[PASS] Uji (e): Undo beruntun berjalan tepat sesuai LIFO hingga kosong & tercatat di R4.")
 
-    print("\nSemua pengujian otomatis selesai dan berhasil!")
+    print("\nSemua 5 skenario Uji Wajib (a-e) lulus 100%!")
 
 
 if __name__ == "__main__":
