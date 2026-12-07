@@ -11,7 +11,7 @@ from features.update_reservasi import update_status_reservasi
 from features.filter_reservasi import filter_reservasi
 from features.hapus_reservasi import hapus_reservasi
 from riwayat import LinkedList, catat_riwayat
-
+from undo import Stack
 
 # ---------------------------------------------------------------------------
 # R1 - Pencatatan riwayat otomatis
@@ -198,7 +198,25 @@ def jalankan_r4(data_reservasi, data_riwayat):
     print(GARIS)
     print(f"Menampilkan {tampil} riwayat terbaru.")
 
+# ---------------------------------------------------------------------------
+# U3 & U5: Fitur Undo (Stack)
+# ---------------------------------------------------------------------------
 
+def jalankan_u3(data_reservasi, data_riwayat, undo_stack):
+    """U3 Undo aksi terakhir (LIFO)."""
+    if undo_stack.is_empty():
+        print("Tidak ada aksi yang dapat di-undo (stack kosong).")
+        return
+    undo_terakhir(data_reservasi, data_riwayat, undo_stack)
+
+
+def jalankan_u5(data_reservasi, data_riwayat, undo_stack):
+    """U5 Lihat aksi terakhir tanpa membatalkan (peek)."""
+    if undo_stack.is_empty():
+        print("Belum ada aksi tercatat di dalam stack.")
+        return
+    aksi_terakhir = undo_stack.peek()
+    print(f"Aksi terakhir: {aksi_terakhir['aksi']} | Kode: {aksi_terakhir['kode']} (Total stack: {undo_stack.size()})")
 # ---------------------------------------------------------------------------
 # Menu utama
 # ---------------------------------------------------------------------------
@@ -214,6 +232,8 @@ MENU = {
     "7": ("R2. Tampilkan Seluruh Riwayat", jalankan_r2, "R2"),
     "8": ("R3. Riwayat per Reservasi", jalankan_r3, "R3"),
     "9": ("R4. Riwayat Terbaru (N terakhir)", jalankan_r4, "R4"),
+    "10": ("U3. Undo Aksi Terakhir", jalankan_u3, "U3"), 
+    "11": ("U5. Lihat Aksi Terakhir", jalankan_u5, "U5"), 
 }
 
 # Alias "F1".."F6" dan "R2".."R4" menunjuk ke nomor menu yang sama.
@@ -237,11 +257,12 @@ def main():
     """Jalankan menu utama sampai pengguna memilih keluar."""
     data_reservasi = []          # Tahap 1: list of dictionary
     data_riwayat = LinkedList()  # Tahap 2: Doubly Linked List (head + tail)
+    undo_stack = Stack()
 
     while True:
         tampilkan_menu()
         try:
-            pilihan = input("Pilih menu (0-9): ").strip().upper()
+            pilihan = input("Pilih menu (0-11): ").strip().upper()
         except (EOFError, KeyboardInterrupt):
             print("\nProgram dihentikan.")
             break
@@ -258,7 +279,7 @@ def main():
 
         _, fitur, _ = MENU[pilihan]
         try:
-            fitur(data_reservasi, data_riwayat)
+            fitur(data_reservasi, data_riwayat, undo_stack)
         except (EOFError, KeyboardInterrupt):
             print("\nProses dibatalkan, kembali ke menu.")
 
