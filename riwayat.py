@@ -1,3 +1,6 @@
+from datetime import datetime
+
+
 class Node:
     def __init__(self, data):
         self.data = data
@@ -24,10 +27,17 @@ class LinkedList:
 
     def is_empty(self):
         return self.head is None
-    
+
+
 DoublyLinkedList = LinkedList
-    
-from datetime import datetime
+
+
+def _format_aksi(data):
+    """Mengembalikan label aksi, menampilkan 'UNDO (<aksi_dibatalkan>)' jika aksi UNDO."""
+    if data.get("aksi") == "UNDO" and data.get("aksi_dibatalkan", "-") != "-":
+        return f"UNDO ({data['aksi_dibatalkan']})"
+    return data.get("aksi", "-")
+
 
 def catat_riwayat(
     data_riwayat,
@@ -35,27 +45,27 @@ def catat_riwayat(
     kode_reservasi,
     nama_pemesan,
     nilai_lama,
-    nilai_baru
+    nilai_baru,
+    aksi_dibatalkan="-"
 ):
     """
-    Mencatat aktivitas reservasi ke dalam Linked List.
+    Mencatat aktivitas reservasi (termasuk UNDO) ke dalam Doubly Linked List.
+    Catatan lama tidak pernah diubah atau dihapus.
     """
-
-    # Menentukan nomor urut berikutnya
-    no_urut = 1
-    current = data_riwayat.head
-
-    while current is not None:
-        no_urut += 1
-        current = current.next
+    # Menentukan nomor urut berikutnya berdasarkan tail agar O(1) dan selalu naik
+    if data_riwayat.tail is not None:
+        no_urut = data_riwayat.tail.data["no_urut"] + 1
+    else:
+        no_urut = 1
 
     # Mengambil waktu pencatatan otomatis
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Membuat data riwayat
+    # Membuat data riwayat dengan atribut baru aksi_dibatalkan
     data = {
         "no_urut": no_urut,
         "aksi": aksi,
+        "aksi_dibatalkan": aksi_dibatalkan if aksi == "UNDO" else "-",
         "kode_reservasi": kode_reservasi,
         "nama_pemesan": nama_pemesan,
         "nilai_lama": nilai_lama,
@@ -63,141 +73,169 @@ def catat_riwayat(
         "waktu": waktu
     }
 
-    # Menambahkan data ke Linked List
+    # Menambahkan data ke akhir Linked List
     data_riwayat.insert_akhir(data)
 
     return data
 
+
 def tampilkan_riwayat(data_riwayat):
     """
-    Menampilkan seluruh riwayat reservasi dari Linked List
-    secara berurutan (dari yang paling awal dicatat).
-
-    Mengembalikan jumlah data yang ditampilkan, supaya bisa
-    dipakai fitur berikutnya (misalnya untuk validasi/statistik).
+    R2: Menampilkan seluruh riwayat reservasi dari Linked List
+    secara berurutan (lama -> baru) beserta ringkasan hitungan UNDO.
     """
-
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
         return 0
 
-    garis = "=" * 110
+    garis = "=" * 120
+    print("\n=== SELURUH RIWAYAT ===")
     print(garis)
     print(
-        f"{'No':<4}{'Waktu':<21}{'Aksi':<12}{'Kode':<10}"
-        f"{'Nama Pemesan':<20}{'Nilai Lama':<20}{'Nilai Baru':<20}"
+        f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
+        f"{'Nama Pemesan':<20}{'Nilai Lama':<22}{'Nilai Baru':<22}"
     )
     print(garis)
 
     jumlah = 0
-    current = data_riwayat.head
+    hitungan_aksi = {
+        "TAMBAH": 0,
+        "UBAH_STATUS": 0,
+        "HAPUS": 0,
+        "UNDO": 0
+    }
 
+    current = data_riwayat.head
     while current is not None:
         data = current.data
+        aksi_asli = data.get("aksi", "-")
+        label_aksi = _format_aksi(data)
 
         print(
             f"{data['no_urut']:<4}"
             f"{data['waktu']:<21}"
-            f"{data['aksi']:<12}"
+            f"{label_aksi:<20}"
             f"{data['kode_reservasi']:<10}"
             f"{data['nama_pemesan']:<20}"
-            f"{str(data['nilai_lama']):<20}"
-            f"{str(data['nilai_baru']):<20}"
+            f"{str(data['nilai_lama']):<22}"
+            f"{str(data['nilai_baru']):<22}"
         )
 
+        if aksi_asli in hitungan_aksi:
+            hitungan_aksi[aksi_asli] += 1
         jumlah += 1
         current = current.next
 
     print(garis)
-    print(f"Total riwayat: {jumlah}")
+    print(
+        f"Ringkasan: TAMBAH {hitungan_aksi['TAMBAH']} | "
+        f"UBAH_STATUS {hitungan_aksi['UBAH_STATUS']} | "
+        f"HAPUS {hitungan_aksi['HAPUS']} | "
+        f"UNDO {hitungan_aksi['UNDO']} | Total {jumlah}"
+    )
 
     return jumlah
 
+
 def cari_riwayat_reservasi(data_riwayat):
+    """
+    R3: Menampilkan riwayat satu reservasi (exact match kode),
+    termasuk jejak UNDO yang terkait dengan kode tersebut.
+    """
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
         return
 
     kode_dicari = input("Masukkan kode reservasi: ").strip()
+    if not kode_dicari:
+        print("Error: Kode reservasi tidak boleh kosong.")
+        return
 
     current = data_riwayat.head
-    ditemukan = False
+    ditemukan = 0
 
-    print("\n=== HASIL PENCARIAN RIWAYAT ===")
+    garis = "=" * 120
+    print(f"\n=== HASIL PENCARIAN RIWAYAT ({kode_dicari}) ===")
+    print(garis)
+    print(
+        f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
+        f"{'Nama Pemesan':<20}{'Nilai Lama':<22}{'Nilai Baru':<22}"
+    )
+    print(garis)
 
     while current is not None:
         riwayat = current.data
-
         if riwayat["kode_reservasi"] == kode_dicari:
-            print(f"No Urut       : {riwayat['no_urut']}")
-            print(f"Aksi          : {riwayat['aksi']}")
-            print(f"Kode Reservasi: {riwayat['kode_reservasi']}")
-            print(f"Nama Pemesan  : {riwayat['nama_pemesan']}")
-            print(f"Nilai Lama    : {riwayat['nilai_lama']}")
-            print(f"Nilai Baru    : {riwayat['nilai_baru']}")
-            print(f"Waktu         : {riwayat['waktu']}")
-            print("-----------------------------")
-
-            ditemukan = True
+            label_aksi = _format_aksi(riwayat)
+            print(
+                f"{riwayat['no_urut']:<4}"
+                f"{riwayat['waktu']:<21}"
+                f"{label_aksi:<20}"
+                f"{riwayat['kode_reservasi']:<10}"
+                f"{riwayat['nama_pemesan']:<20}"
+                f"{str(riwayat['nilai_lama']):<22}"
+                f"{str(riwayat['nilai_baru']):<22}"
+            )
+            ditemukan += 1
 
         current = current.next
 
-    if not ditemukan:
-        print("Riwayat dengan kode tersebut tidak ditemukan.")
-
+    print(garis)
+    if ditemukan == 0:
+        print(f"Tidak ada riwayat untuk reservasi dengan kode '{kode_dicari}'.")
+    else:
+        print(f"Total ditemukan: {ditemukan} riwayat.")
 
 
 def tampilkan_riwayat_terbaru(data_riwayat):
     """
-    Menampilkan riwayat reservasi dari yang terbaru
-    hingga yang terlama menggunakan Doubly Linked List.
+    R4: Menampilkan N riwayat terbaru (baru -> lama)
+    menggunakan pointer tail dan prev pada Doubly Linked List.
     """
-
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
         return 0
 
-    garis = "=" * 110
+    try:
+        n = int(input("Jumlah riwayat yang ingin ditampilkan (N): ").strip())
+    except ValueError:
+        print("Error: N harus berupa angka bulat lebih dari 0.")
+        return 0
 
-    print("\n=== RIWAYAT RESERVASI TERBARU ===")
+    if n <= 0:
+        print("Error: N harus berupa angka bulat lebih dari 0.")
+        return 0
+
+    garis = "=" * 120
+    print(f"\n=== {n} RIWAYAT RESERVASI TERBARU ===")
     print(garis)
-
     print(
-        f"{'No':<4}"
-        f"{'Waktu':<21}"
-        f"{'Aksi':<12}"
-        f"{'Kode':<10}"
-        f"{'Nama Pemesan':<20}"
-        f"{'Nilai Lama':<20}"
-        f"{'Nilai Baru':<20}"
+        f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
+        f"{'Nama Pemesan':<20}{'Nilai Lama':<22}{'Nilai Baru':<22}"
     )
-
     print(garis)
 
     jumlah = 0
-
-    # Memulai penelusuran dari node terakhir
     current = data_riwayat.tail
 
-    while current is not None:
+    while current is not None and jumlah < n:
         data = current.data
+        label_aksi = _format_aksi(data)
 
         print(
             f"{data['no_urut']:<4}"
             f"{data['waktu']:<21}"
-            f"{data['aksi']:<12}"
+            f"{label_aksi:<20}"
             f"{data['kode_reservasi']:<10}"
             f"{data['nama_pemesan']:<20}"
-            f"{str(data['nilai_lama']):<20}"
-            f"{str(data['nilai_baru']):<20}"
+            f"{str(data['nilai_lama']):<22}"
+            f"{str(data['nilai_baru']):<22}"
         )
 
         jumlah += 1
-
-        # Bergerak menuju node sebelumnya
         current = current.prev
 
     print(garis)
-    print(f"Total riwayat: {jumlah}")
+    print(f"Menampilkan {jumlah} riwayat terbaru.")
 
     return jumlah
