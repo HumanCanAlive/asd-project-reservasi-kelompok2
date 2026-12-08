@@ -3,15 +3,23 @@
 Tahap 1 : F1-F6 (list + dictionary)
 Tahap 2 : R1-R4 (riwayat booking dengan Doubly Linked List)
 Tahap 3 : U1-U5 (fitur Undo dengan Stack)
+Tahap 4 : Q1-Q6 (waiting list dengan Queue)
 """
 
+from antrean import (
+    daftar_waiting_list,
+    naikkan_dari_waiting_list,
+    lihat_waiting_list,
+)
 from features.tampilkan_reservasi import tampilkan_semua_reservasi
 from features.cari_reservasi import cari_reservasi
 from features.filter_reservasi import filter_reservasi
 from reservasi import (
+    KUOTA_SLOT,
     proses_tambah_reservasi,
     proses_update_status_reservasi,
     proses_hapus_reservasi,
+    tambah_reservasi_dari_waiting_list,
 )
 from riwayat import (
     LinkedList,
@@ -44,16 +52,26 @@ def _ringkasan(reservasi):
 
 
 # ---------------------------------------------------------------------------
-# F1 - F6: Fitur Reservasi (terintegrasi R1 & U2 lewat reservasi.py)
+# F1 - F6: Fitur Reservasi (terintegrasi R1, U2, & Q2 lewat reservasi.py)
 # ---------------------------------------------------------------------------
 
 def jalankan_f1(data_reservasi, data_riwayat, undo_stack):
-    """F1 Tambah Reservasi + R1 (TAMBAH) + U2 (rekam undo)."""
+    """F1 Tambah Reservasi + R1 (TAMBAH) + U2 (rekam undo) + Q2 (cek slot)."""
     tail_sebelum = data_riwayat.tail
 
     berhasil = proses_tambah_reservasi(data_reservasi, data_riwayat, undo_stack)
 
-    if berhasil and data_reservasi:
+    # Pengaman: jika F1 ditolak validasi slot (Q2), pastikan riwayat tidak ikut tercatat
+    if not berhasil:
+        if data_riwayat.tail is not tail_sebelum:
+            data_riwayat.tail = tail_sebelum
+            if tail_sebelum is None:
+                data_riwayat.head = None
+            else:
+                tail_sebelum.next = None
+        return
+
+    if data_reservasi:
         baru = data_reservasi[-1]
         _catat(
             data_riwayat,
@@ -132,17 +150,17 @@ def jalankan_f6(data_reservasi, data_riwayat, undo_stack):
 # ---------------------------------------------------------------------------
 
 def jalankan_r2(data_reservasi, data_riwayat, undo_stack):
-    """R2 Tampilkan seluruh riwayat (termasuk catatan & hitungan UNDO)."""
+    """R2 Tampilkan seluruh riwayat (termasuk catatan & hitungan UNDO/WAITING_NAIK)."""
     tampilkan_riwayat(data_riwayat)
 
 
 def jalankan_r3(data_reservasi, data_riwayat, undo_stack):
-    """R3 Tampilkan riwayat satu reservasi (exact match kode, termasuk UNDO)."""
+    """R3 Tampilkan riwayat satu reservasi atau filter aksi (termasuk WAITING_NAIK)."""
     cari_riwayat_reservasi(data_riwayat)
 
 
 def jalankan_r4(data_reservasi, data_riwayat, undo_stack):
-    """R4 Tampilkan N riwayat terbaru (baru -> lama, termasuk UNDO)."""
+    """R4 Tampilkan N riwayat terbaru (baru -> lama)."""
     tampilkan_riwayat_terbaru(data_riwayat)
 
 
@@ -184,6 +202,31 @@ def jalankan_u5(data_reservasi, data_riwayat, undo_stack):
 
 
 # ---------------------------------------------------------------------------
+# Q3, Q4, Q6: Fitur Waiting List (Queue)
+# ---------------------------------------------------------------------------
+
+def jalankan_q3(data_reservasi, data_riwayat, undo_stack):
+    """Q3 Daftar Waiting List untuk slot yang penuh atau memiliki antrean."""
+    daftar_waiting_list(data_reservasi, kuota_slot=KUOTA_SLOT)
+
+
+def jalankan_q4(data_reservasi, data_riwayat, undo_stack):
+    """Q4 Naikkan pemesan terdepan dari Waiting List (+ Q5 riwayat & reset undo)."""
+    naikkan_dari_waiting_list(
+        data_reservasi,
+        data_riwayat,
+        undo_stack,
+        tambah_reservasi_dari_waiting_list,
+        kuota_slot=KUOTA_SLOT,
+    )
+
+
+def jalankan_q6(data_reservasi, data_riwayat, undo_stack):
+    """Q6 Lihat Waiting List per slot aktif."""
+    lihat_waiting_list()
+
+
+# ---------------------------------------------------------------------------
 # Menu Utama
 # ---------------------------------------------------------------------------
 
@@ -199,6 +242,9 @@ MENU = {
     "9": ("R4. Riwayat Terbaru (N terakhir)", jalankan_r4, "R4"),
     "10": ("U3. Undo Aksi Terakhir", jalankan_u3, "U3"),
     "11": ("U5. Lihat Aksi Terakhir (Peek)", jalankan_u5, "U5"),
+    "12": ("Q3. Daftar Waiting List", jalankan_q3, "Q3"),
+    "13": ("Q4. Naikkan dari Waiting List", jalankan_q4, "Q4"),
+    "14": ("Q6. Lihat Waiting List", jalankan_q6, "Q6"),
 }
 
 ALIAS = {alias: kunci for kunci, (_, _, alias) in MENU.items()}
@@ -206,15 +252,17 @@ ALIAS = {alias: kunci for kunci, (_, _, alias) in MENU.items()}
 
 def tampilkan_menu():
     """Cetak daftar menu utama."""
-    print("\n" + "=" * 46)
-    print("        SISTEM MANAJEMEN RESERVASI")
-    print("=" * 46)
+    print("\n" + "=" * 54)
+    print("             SISTEM MANAJEMEN RESERVASI")
+    print("=" * 54)
     for kunci, (label, _, _) in MENU.items():
         print(f"{kunci:>2}. {label}")
     print(" 0. Keluar")
-    print("-" * 46)
-    print("R1 & U2: riwayat & undo direkam otomatis di F1, F4, F6")
-    print("=" * 46)
+    print("-" * 54)
+    print(f"Kuota aktif per slot : {KUOTA_SLOT}")
+    print("R1 & U2 : riwayat & undo direkam otomatis di F1, F4, F6")
+    print("Q5      : naik waiting list catat WAITING_NAIK & reset undo")
+    print("=" * 54)
 
 
 def main():
@@ -222,11 +270,12 @@ def main():
     data_reservasi = []          # Tahap 1: list of dictionary
     data_riwayat = LinkedList()  # Tahap 2: Doubly Linked List
     undo_stack = Stack()         # Tahap 3: Stack untuk Undo
+    # Tahap 4: waiting_list per slot dikelola di modul antrean.py
 
     while True:
         tampilkan_menu()
         try:
-            pilihan = input("Pilih menu (0-11): ").strip().upper()
+            pilihan = input("Pilih menu (0-14): ").strip().upper()
         except (EOFError, KeyboardInterrupt):
             print("\nProgram dihentikan.")
             break
@@ -238,7 +287,7 @@ def main():
             break
 
         if pilihan not in MENU:
-            print("Pilihan tidak valid. Masukkan angka 0-11.")
+            print("Pilihan tidak valid. Masukkan angka 0-14.")
             continue
 
         _, fitur, _ = MENU[pilihan]
