@@ -189,3 +189,48 @@ def daftar_waiting_list(daftar_reservasi, kuota_slot=KUOTA_SLOT):
         f"Posisi antrean ke-{antrean_slot.size()} untuk slot '{detail}' ({tanggal})."
     )
     return True
+
+# =====================================================================
+# [BAGIAN Q6] FITUR Q6: LIHAT WAITING LIST
+# =====================================================================
+
+def lihat_waiting_list():
+    """Q6: Menampilkan daftar waiting list yang dikelompokkan per slot aktif."""
+    slot_aktif = [
+        (kunci, antrean)
+        for kunci, antrean in waiting_list.items()
+        if antrean is not None and not antrean.is_empty()
+    ]
+
+    if not slot_aktif:
+        print("Belum ada waiting list.")
+        return
+
+    print("\n=== DAFTAR WAITING LIST AKTIF ===")
+    garis = "=" * 92
+
+    for (detail_key, tanggal), antrean in slot_aktif:
+        daftar_item = antrean.to_list()
+        label_detail = daftar_item[0].get("detail", detail_key) if daftar_item else detail_key
+
+        print(f"\nSlot: {label_detail} | Tanggal: {tanggal} (Total antrean: {antrean.size()})")
+        print(garis)
+        print(
+            f"{'Posisi':<8}{'No.Wait':<9}{'Nama Pemesan':<22}"
+            f"{'Jenis':<12}{'Waktu Daftar':<22}"
+        )
+        print(garis)
+
+        for posisi, item in enumerate(daftar_item, start=1):
+            print(
+                f"{posisi:<8}"
+                f"{item.get('no_waiting', '-'):<9}"
+                f"{item.get('nama_pemesan', '-'):<22}"
+                f"{item.get('jenis', '-'):<12}"
+                f"{item.get('waktu_daftar', '-'):<22}"
+            )
+
+        print(garis)
+        if not antrean.is_empty():
+            terdepan = antrean.front()
+            print(f"Berikutnya: {terdepan.get('nama_pemesan', '-')}.")
