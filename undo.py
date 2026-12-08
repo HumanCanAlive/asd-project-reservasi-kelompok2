@@ -25,6 +25,17 @@ class Stack:
     def size(self):
         return len(self._items)
 
+    def clear(self):
+        """Mengosongkan seluruh stack undo menggunakan pop() berulang."""
+        while not self.is_empty():
+            self.pop()
+
+
+def kosongkan_undo(stack_undo):
+    """Helper untuk mengosongkan stack undo saat pemesan waiting list dinaikkan (Q4)."""
+    if stack_undo is not None:
+        stack_undo.clear()
+
 
 def _ringkasan(reservasi):
     return (

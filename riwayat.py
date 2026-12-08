@@ -1,5 +1,13 @@
 from datetime import datetime
 
+DAFTAR_AKSI_RIWAYAT = (
+    "TAMBAH",
+    "UBAH_STATUS",
+    "HAPUS",
+    "UNDO",
+    "WAITING_NAIK",
+)
+
 
 class Node:
     def __init__(self, data):
@@ -46,22 +54,18 @@ def catat_riwayat(
     nama_pemesan,
     nilai_lama,
     nilai_baru,
-    aksi_dibatalkan="-"
+    aksi_dibatalkan="-",
 ):
-    """
-    Mencatat aktivitas reservasi (termasuk UNDO) ke dalam Doubly Linked List.
+    """Mencatat aktivitas reservasi (termasuk UNDO dan WAITING_NAIK) ke Doubly Linked List.
     Catatan lama tidak pernah diubah atau dihapus.
     """
-    # Menentukan nomor urut berikutnya berdasarkan tail agar O(1) dan selalu naik
     if data_riwayat.tail is not None:
         no_urut = data_riwayat.tail.data["no_urut"] + 1
     else:
         no_urut = 1
 
-    # Mengambil waktu pencatatan otomatis
     waktu = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Membuat data riwayat dengan atribut baru aksi_dibatalkan
     data = {
         "no_urut": no_urut,
         "aksi": aksi,
@@ -70,26 +74,55 @@ def catat_riwayat(
         "nama_pemesan": nama_pemesan,
         "nilai_lama": nilai_lama,
         "nilai_baru": nilai_baru,
-        "waktu": waktu
+        "waktu": waktu,
     }
 
-    # Menambahkan data ke akhir Linked List
     data_riwayat.insert_akhir(data)
-
     return data
 
 
-def tampilkan_riwayat(data_riwayat):
-    """
-    R2: Menampilkan seluruh riwayat reservasi dari Linked List
-    secara berurutan (lama -> baru) beserta ringkasan hitungan UNDO.
+def catat_riwayat_waiting_naik(
+    data_riwayat,
+    kode_reservasi,
+    nama_pemesan,
+    no_waiting=None,
+    detail="-",
+    tanggal="-",
+):
+    """Helper khusus Q4 untuk mencatat aksi 'WAITING_NAIK' ke dalam riwayat."""
+    info_waiting = f"Waiting #{no_waiting}" if no_waiting is not None else "Waiting List"
+    nilai_lama = f"{info_waiting} ({detail}; {tanggal})"
+    nilai_baru = f"Aktif ({detail}; {tanggal})"
+    return catat_riwayat(
+        data_riwayat,
+        "WAITING_NAIK",
+        kode_reservasi,
+        nama_pemesan,
+        nilai_lama,
+        nilai_baru,
+    )
+
+
+def tampilkan_riwayat(data_riwayat, filter_aksi=None):
+    """R2: Menampilkan seluruh riwayat reservasi dari Linked List
+    secara berurutan (lama -> baru) beserta ringkasan hitungan aksi termasuk WAITING_NAIK.
     """
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
         return 0
 
+    target_aksi = filter_aksi.strip().upper() if filter_aksi else None
+    if target_aksi and target_aksi not in DAFTAR_AKSI_RIWAYAT:
+        print(f"Error: Jenis aksi '{filter_aksi}' tidak valid.")
+        return 0
+
     garis = "=" * 120
-    print("\n=== SELURUH RIWAYAT ===")
+    judul = (
+        f"=== RIWAYAT AKSI: {target_aksi} ==="
+        if target_aksi
+        else "=== SELURUH RIWAYAT ==="
+    )
+    print(f"\n{judul}")
     print(garis)
     print(
         f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
@@ -102,60 +135,75 @@ def tampilkan_riwayat(data_riwayat):
         "TAMBAH": 0,
         "UBAH_STATUS": 0,
         "HAPUS": 0,
-        "UNDO": 0
+        "UNDO": 0,
+        "WAITING_NAIK": 0,
     }
 
     current = data_riwayat.head
     while current is not None:
         data = current.data
         aksi_asli = data.get("aksi", "-")
-        label_aksi = _format_aksi(data)
 
-        print(
-            f"{data['no_urut']:<4}"
-            f"{data['waktu']:<21}"
-            f"{label_aksi:<20}"
-            f"{data['kode_reservasi']:<10}"
-            f"{data['nama_pemesan']:<20}"
-            f"{str(data['nilai_lama']):<22}"
-            f"{str(data['nilai_baru']):<22}"
-        )
+        if target_aksi is None or aksi_asli == target_aksi:
+            label_aksi = _format_aksi(data)
+            print(
+                f"{data['no_urut']:<4}"
+                f"{data['waktu']:<21}"
+                f"{label_aksi:<20}"
+                f"{data['kode_reservasi']:<10}"
+                f"{data['nama_pemesan']:<20}"
+                f"{str(data['nilai_lama']):<22}"
+                f"{str(data['nilai_baru']):<22}"
+            )
+            if aksi_asli in hitungan_aksi:
+                hitungan_aksi[aksi_asli] += 1
+            jumlah += 1
 
-        if aksi_asli in hitungan_aksi:
-            hitungan_aksi[aksi_asli] += 1
-        jumlah += 1
         current = current.next
 
     print(garis)
-    print(
-        f"Ringkasan: TAMBAH {hitungan_aksi['TAMBAH']} | "
-        f"UBAH_STATUS {hitungan_aksi['UBAH_STATUS']} | "
-        f"HAPUS {hitungan_aksi['HAPUS']} | "
-        f"UNDO {hitungan_aksi['UNDO']} | Total {jumlah}"
-    )
+    if jumlah == 0 and target_aksi:
+        print(f"Tidak ada riwayat dengan aksi '{target_aksi}'.")
+    else:
+        print(
+            f"Ringkasan: TAMBAH {hitungan_aksi['TAMBAH']} | "
+            f"UBAH_STATUS {hitungan_aksi['UBAH_STATUS']} | "
+            f"HAPUS {hitungan_aksi['HAPUS']} | "
+            f"UNDO {hitungan_aksi['UNDO']} | "
+            f"WAITING_NAIK {hitungan_aksi['WAITING_NAIK']} | Total {jumlah}"
+        )
 
     return jumlah
 
 
-def cari_riwayat_reservasi(data_riwayat):
-    """
-    R3: Menampilkan riwayat satu reservasi (exact match kode),
-    termasuk jejak UNDO yang terkait dengan kode tersebut.
+def cari_riwayat_reservasi(data_riwayat, filter_aksi=None):
+    """R3: Menampilkan riwayat satu reservasi (exact match kode) atau berdasarkan filter aksi
+    (termasuk UNDO dan WAITING_NAIK).
     """
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
         return
 
-    kode_dicari = input("Masukkan kode reservasi: ").strip()
-    if not kode_dicari:
+    if filter_aksi is not None:
+        tampilkan_riwayat(data_riwayat, filter_aksi=filter_aksi)
+        return
+
+    kata_kunci = input(
+        "Masukkan kode reservasi (atau aksi: TAMBAH/UBAH_STATUS/HAPUS/UNDO/WAITING_NAIK): "
+    ).strip()
+    if not kata_kunci:
         print("Error: Kode reservasi tidak boleh kosong.")
         return
+
+    aksi_upper = kata_kunci.upper()
+    mode_filter_aksi = aksi_upper in DAFTAR_AKSI_RIWAYAT
 
     current = data_riwayat.head
     ditemukan = 0
 
     garis = "=" * 120
-    print(f"\n=== HASIL PENCARIAN RIWAYAT ({kode_dicari}) ===")
+    label_header = f"AKSI {aksi_upper}" if mode_filter_aksi else kata_kunci
+    print(f"\n=== HASIL PENCARIAN RIWAYAT ({label_header}) ===")
     print(garis)
     print(
         f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
@@ -165,7 +213,12 @@ def cari_riwayat_reservasi(data_riwayat):
 
     while current is not None:
         riwayat = current.data
-        if riwayat["kode_reservasi"] == kode_dicari:
+        cocok = (
+            riwayat.get("aksi") == aksi_upper
+            if mode_filter_aksi
+            else riwayat["kode_reservasi"] == kata_kunci
+        )
+        if cocok:
             label_aksi = _format_aksi(riwayat)
             print(
                 f"{riwayat['no_urut']:<4}"
@@ -182,18 +235,26 @@ def cari_riwayat_reservasi(data_riwayat):
 
     print(garis)
     if ditemukan == 0:
-        print(f"Tidak ada riwayat untuk reservasi dengan kode '{kode_dicari}'.")
+        if mode_filter_aksi:
+            print(f"Tidak ada riwayat dengan aksi '{aksi_upper}'.")
+        else:
+            print(f"Tidak ada riwayat untuk reservasi dengan kode '{kata_kunci}'.")
     else:
         print(f"Total ditemukan: {ditemukan} riwayat.")
 
 
-def tampilkan_riwayat_terbaru(data_riwayat):
-    """
-    R4: Menampilkan N riwayat terbaru (baru -> lama)
+def tampilkan_riwayat_terbaru(data_riwayat, filter_aksi=None):
+    """R4: Menampilkan N riwayat terbaru (baru -> lama)
     menggunakan pointer tail dan prev pada Doubly Linked List.
+    Mendukung parameter opsional filter_aksi (misal 'WAITING_NAIK').
     """
     if data_riwayat.is_empty():
         print("Belum ada riwayat reservasi.")
+        return 0
+
+    target_aksi = filter_aksi.strip().upper() if filter_aksi else None
+    if target_aksi and target_aksi not in DAFTAR_AKSI_RIWAYAT:
+        print(f"Error: Jenis aksi '{filter_aksi}' tidak valid.")
         return 0
 
     try:
@@ -207,7 +268,8 @@ def tampilkan_riwayat_terbaru(data_riwayat):
         return 0
 
     garis = "=" * 120
-    print(f"\n=== {n} RIWAYAT RESERVASI TERBARU ===")
+    suffix = f" [FILTER: {target_aksi}]" if target_aksi else ""
+    print(f"\n=== {n} RIWAYAT RESERVASI TERBARU{suffix} ===")
     print(garis)
     print(
         f"{'No':<4}{'Waktu':<21}{'Aksi':<20}{'Kode':<10}"
@@ -220,19 +282,19 @@ def tampilkan_riwayat_terbaru(data_riwayat):
 
     while current is not None and jumlah < n:
         data = current.data
-        label_aksi = _format_aksi(data)
+        if target_aksi is None or data.get("aksi") == target_aksi:
+            label_aksi = _format_aksi(data)
+            print(
+                f"{data['no_urut']:<4}"
+                f"{data['waktu']:<21}"
+                f"{label_aksi:<20}"
+                f"{data['kode_reservasi']:<10}"
+                f"{data['nama_pemesan']:<20}"
+                f"{str(data['nilai_lama']):<22}"
+                f"{str(data['nilai_baru']):<22}"
+            )
+            jumlah += 1
 
-        print(
-            f"{data['no_urut']:<4}"
-            f"{data['waktu']:<21}"
-            f"{label_aksi:<20}"
-            f"{data['kode_reservasi']:<10}"
-            f"{data['nama_pemesan']:<20}"
-            f"{str(data['nilai_lama']):<22}"
-            f"{str(data['nilai_baru']):<22}"
-        )
-
-        jumlah += 1
         current = current.prev
 
     print(garis)
