@@ -123,16 +123,24 @@ def cari_riwayat_reservasi(data_riwayat):
 
 
 def tampilkan_riwayat_terbaru(data_riwayat):
-    try:
-        jumlah = int(input("Jumlah riwayat terbaru: ").strip())
-        if jumlah < 0:
-            raise ValueError
-    except ValueError:
-        print("Jumlah harus berupa bilangan bulat non-negatif.")
+    if data_riwayat.is_empty():
+        print("Belum ada riwayat aktivitas.")
         return
 
-    terbaru = list(reversed(_daftar_riwayat(data_riwayat)))[:jumlah]
+    try:
+        jumlah = int(input("Jumlah riwayat terbaru: ").strip())
+        if jumlah <= 0:
+            raise ValueError
+    except ValueError:
+        print("Jumlah harus berupa bilangan bulat positif (> 0).")
+        return
+
+    terbaru = []
+    current = data_riwayat.tail
+    while current is not None and len(terbaru) < jumlah:
+        terbaru.append(current.data)
+        current = current.prev
+
     print(f"\nMenampilkan {len(terbaru)} riwayat terbaru.")
     for item in terbaru:
         _cetak_item(item)
-
