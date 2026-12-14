@@ -5,61 +5,39 @@ from features.tambah_reservasi import tambah_reservasi
 from features.update_reservasi import update_status_reservasi
 from undo import Stack, rekam_undo
 
-# Konstanta kuota maksimal reservasi Aktif/Selesai per slot (detail + tanggal)
+# Konstanta kuota maksimal reservasi Aktif/Selesai per slot (nomor kamar + tanggal)
 KUOTA_SLOT = 1
 
 
-def _sinkronkan_field_reservasi(reservasi):
-    """Menjaga kompatibilitas kunci dictionary antar-modul (Tahap 1-4)."""
-    if "kode" in reservasi and "kode_reservasi" not in reservasi:
-        reservasi["kode_reservasi"] = reservasi["kode"]
-    elif "kode_reservasi" in reservasi and "kode" not in reservasi:
-        reservasi["kode"] = reservasi["kode_reservasi"]
-
-    if "jenis_reservasi" in reservasi and "jenis" not in reservasi:
-        reservasi["jenis"] = reservasi["jenis_reservasi"]
-    elif "jenis" in reservasi and "jenis_reservasi" not in reservasi:
-        reservasi["jenis_reservasi"] = reservasi["jenis"]
-
-    if "tanggal_reservasi" in reservasi and "tanggal" not in reservasi:
-        reservasi["tanggal"] = reservasi["tanggal_reservasi"]
-    elif "tanggal" in reservasi and "tanggal_reservasi" not in reservasi:
-        reservasi["tanggal_reservasi"] = reservasi["tanggal"]
-
-
-def _ambil_detail_dan_tanggal(reservasi):
-    """Mengambil nilai detail dan tanggal dari dictionary reservasi."""
-    detail = str(
-        reservasi.get("detail")
-        or reservasi.get("detail_reservasi")
-        or ""
-    ).strip()
+def _ambil_kamar_dan_tanggal(reservasi):
+    """Mengambil nomor kamar dan tanggal dari dictionary reservasi."""
+    nomor_kamar = str(reservasi.get("nomor_kamar", "")).strip()
     tanggal = str(
         reservasi.get("tanggal_reservasi")
         or reservasi.get("tanggal")
         or ""
     ).strip()
-    return detail, tanggal
+    return nomor_kamar, tanggal
 
 
-def _validasi_slot_f1(daftar_reservasi_sebelum, detail, tanggal, kuota_slot=KUOTA_SLOT):
-    """Memvalidasi ketersediaan slot untuk F1 (Fitur Q2).
+def _validasi_slot_f1(daftar_reservasi_sebelum, nomor_kamar, tanggal, kuota_slot=KUOTA_SLOT):
+    """Memvalidasi ketersediaan slot kamar untuk F1 (Fitur Q2).
     Mengembalikan tuple (tersedia: bool, pesan_penolakan: str).
     """
     from antrean import ada_waiting_list, hitung_slot_terisi
 
-    terisi = hitung_slot_terisi(daftar_reservasi_sebelum, detail, tanggal)
+    terisi = hitung_slot_terisi(daftar_reservasi_sebelum, nomor_kamar, tanggal)
     if terisi >= kuota_slot:
         return (
             False,
-            f"Reservasi ditolak: Slot '{detail}' pada tanggal {tanggal} "
+            f"Reservasi ditolak: Kamar {nomor_kamar} pada tanggal {tanggal} "
             f"sudah penuh (kuota {kuota_slot}). Silakan daftar melalui menu Waiting List.",
         )
 
-    if ada_waiting_list(detail, tanggal):
+    if ada_waiting_list(nomor_kamar, tanggal):
         return (
             False,
-            f"Reservasi ditolak: Slot '{detail}' pada tanggal {tanggal} "
+            f"Reservasi ditolak: Kamar {nomor_kamar} pada tanggal {tanggal} "
             f"masih memiliki antrean waiting list. Silakan daftar melalui menu Waiting List.",
         )
 
@@ -73,19 +51,18 @@ def _rekam_jika_berhasil(stack_undo, aksi, data_sebelum, data_sesudah):
 
 
 def proses_tambah_reservasi(data_reservasi, data_riwayat=None, stack_undo=None):
-    """F1 Tambah Reservasi dengan validasi slot (Q2) sebelum pencatatan riwayat & undo."""
+    """F1 Tambah Reservasi dengan validasi slot kamar (Q2) sebelum pencatatan riwayat & undo."""
     jumlah_awal = len(data_reservasi)
     tambah_reservasi(data_reservasi, data_riwayat)
 
     if len(data_reservasi) > jumlah_awal:
         reservasi_kandidat = data_reservasi[-1]
-        _sinkronkan_field_reservasi(reservasi_kandidat)
-        detail, tanggal = _ambil_detail_dan_tanggal(reservasi_kandidat)
+        nomor_kamar, tanggal = _ambil_kamar_dan_tanggal(reservasi_kandidat)
 
         # Cek slot terhadap daftar reservasi sebelum kandidat ditambahkan
         slot_aman, pesan_tolak = _validasi_slot_f1(
             data_reservasi[:-1],
-            detail,
+            nomor_kamar,
             tanggal,
             kuota_slot=KUOTA_SLOT,
         )
@@ -122,10 +99,12 @@ def tambah_reservasi_dari_waiting_list(
     kode,
     nama_pemesan,
     jenis_reservasi,
-    detail,
+    nomor_kamar,
     tanggal_reservasi,
+    lama_menginap=1,
 ):
     """Fungsi inti untuk menaikkan pemesan waiting list menjadi reservasi 'Aktif' (Q4).
+    Struktur field disamakan penuh dengan F1/F2.
     Tidak mencatat riwayat 'TAMBAH' dan tidak merekam ke stack_undo.
     """
     kode_bersih = kode.strip()
@@ -134,13 +113,11 @@ def tambah_reservasi_dari_waiting_list(
 
     reservasi_baru = {
         "kode": kode_bersih,
-        "kode_reservasi": kode_bersih,
         "nama_pemesan": nama_pemesan.strip(),
         "jenis_reservasi": jenis_reservasi.strip(),
-        "jenis": jenis_reservasi.strip(),
-        "detail": detail.strip(),
         "tanggal_reservasi": tanggal_reservasi.strip(),
-        "tanggal": tanggal_reservasi.strip(),
+        "nomor_kamar": int(nomor_kamar),
+        "lama_menginap": int(lama_menginap),
         "status": "Aktif",
     }
     data_reservasi.append(reservasi_baru)

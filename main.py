@@ -14,7 +14,11 @@ from reservasi import (
     proses_hapus_reservasi,
     tambah_reservasi_dari_waiting_list,
 )
-from antrean import naikkan_dari_waiting_list
+from antrean import (
+    daftar_waiting_list,
+    naikkan_dari_waiting_list,
+    lihat_waiting_list,
+)
 from riwayat import (
     LinkedList,
     catat_riwayat,
@@ -193,6 +197,14 @@ def jalankan_q4(data_reservasi, data_riwayat, undo_stack):
         buat_reservasi=tambah_reservasi_dari_waiting_list,
     )
 
+def jalankan_q3(data_reservasi, data_riwayat, undo_stack):
+    """Q3 Daftar Waiting List."""
+    daftar_waiting_list(data_reservasi)
+
+def jalankan_q6(data_reservasi, data_riwayat, undo_stack):
+    """Q6 Lihat Waiting List."""
+    lihat_waiting_list()
+
 # ---------------------------------------------------------------------------
 # Menu Utama
 # ---------------------------------------------------------------------------
@@ -209,7 +221,9 @@ MENU = {
     "9": ("R4. Riwayat Terbaru (N terakhir)", jalankan_r4, "R4"),
     "10": ("U3. Undo Aksi Terakhir", jalankan_u3, "U3"),
     "11": ("U5. Lihat Aksi Terakhir (Peek)", jalankan_u5, "U5"),
-    "12": ("Q4. Naikkan Pemesan dari Waiting List", jalankan_q4, "Q4"),
+    "12": ("Q3. Daftar Waiting List", jalankan_q3, "Q3"),
+    "13": ("Q4. Naikkan Pemesan dari Waiting List", jalankan_q4, "Q4"),
+    "14": ("Q6. Lihat Waiting List", jalankan_q6, "Q6"),
 }
 
 ALIAS = {alias: kunci for kunci, (_, _, alias) in MENU.items()}
@@ -237,7 +251,7 @@ def main():
     while True:
         tampilkan_menu()
         try:
-            pilihan = input("Pilih menu (0-11): ").strip().upper()
+            pilihan = input("Pilih menu (0-14): ").strip().upper()
         except (EOFError, KeyboardInterrupt):
             print("\nProgram dihentikan.")
             break
@@ -249,7 +263,7 @@ def main():
             break
 
         if pilihan not in MENU:
-            print("Pilihan tidak valid. Masukkan angka 0-11.")
+            print("Pilihan tidak valid. Masukkan angka 0-14.")
             continue
 
         _, fitur, _ = MENU[pilihan]
