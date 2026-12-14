@@ -12,7 +12,9 @@ from reservasi import (
     proses_tambah_reservasi,
     proses_update_status_reservasi,
     proses_hapus_reservasi,
+    tambah_reservasi_dari_waiting_list,
 )
+from antrean import naikkan_dari_waiting_list
 from riwayat import (
     LinkedList,
     catat_riwayat,
@@ -182,6 +184,14 @@ def jalankan_u5(data_reservasi, data_riwayat, undo_stack):
     print(f"Nama Pemesan : {nama}")
     print(f"Total Stack  : {undo_stack.size()} aksi")
 
+def jalankan_q4(data_reservasi, data_riwayat, undo_stack):
+    """Q4 Naikkan pemesan terdepan dari waiting list menjadi reservasi aktif."""
+    naikkan_dari_waiting_list(
+        daftar_reservasi=data_reservasi,
+        data_riwayat=data_riwayat,
+        stack_undo=undo_stack,
+        buat_reservasi=tambah_reservasi_dari_waiting_list,
+    )
 
 # ---------------------------------------------------------------------------
 # Menu Utama
@@ -199,6 +209,7 @@ MENU = {
     "9": ("R4. Riwayat Terbaru (N terakhir)", jalankan_r4, "R4"),
     "10": ("U3. Undo Aksi Terakhir", jalankan_u3, "U3"),
     "11": ("U5. Lihat Aksi Terakhir (Peek)", jalankan_u5, "U5"),
+    "12": ("Q4. Naikkan Pemesan dari Waiting List", jalankan_q4, "Q4"),
 }
 
 ALIAS = {alias: kunci for kunci, (_, _, alias) in MENU.items()}
